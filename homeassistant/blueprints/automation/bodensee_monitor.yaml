@@ -1,0 +1,133 @@
+blueprint:
+  name: Bodensee-Monitor versorgen
+  description: >-
+    Schickt Pegel, Wetter und Warnstufen an ein Bodensee-Monitor-Display
+    (ESPHome, reTerminal E1001).
+
+    Voraussetzung: das Paket `bodensee_monitor.yaml` liegt unter
+    `<config>/packages/` und Home Assistant wurde danach neu gestartet.
+
+    Das Display zeichnet nur - gerechnet wird hier. Läuft die Automation
+    nicht, behält das Gerät die zuletzt gesendeten Werte.
+  domain: automation
+  source_url: https://github.com/mepruegel/bodensee-monitor-e1001/blob/main/homeassistant/blueprints/automation/bodensee_monitor.yaml
+  input:
+    geraet:
+      name: ESPHome-Gerätename
+      description: >-
+        Der Name aus der ESPHome-Config (`esphome: name:`), z. B. `trmnl03`.
+        Daraus entstehen die Dienste `esphome.<name>_set_conditions` und
+        `esphome.<name>_set_forecast`. Kein Gerät-Auswahlfeld, weil Home
+        Assistant aus einer Geräte-ID keinen Dienstnamen ableiten kann.
+      default: trmnl03
+      selector:
+        text:
+    wetter:
+      name: Wetter-Entität
+      description: >-
+        Liefert die Vier-Tage-Vorhersage. Jede Integration ist recht
+        (DWD, Met.no, OpenWeatherMap ...), sie muss nur Tagesvorhersagen können.
+      selector:
+        entity:
+          domain: weather
+    pegel:
+      name: Pegel-Sensor
+      description: Aus dem Paket - normalerweise nicht ändern.
+      default: sensor.bodensee_pegel_konstanz
+      selector:
+        entity:
+          domain: sensor
+    trend:
+      name: Trend-Sensor
+      default: sensor.bodensee_pegel_trend
+      selector:
+        entity:
+          domain: sensor
+    wassertemperatur:
+      name: Wassertemperatur (optional)
+      description: >-
+        Pegelonline führt für Konstanz keine Wassertemperatur. Hast du eine
+        eigene Quelle, wähle sie hier - sonst leer lassen.
+      default: []
+      selector:
+        entity:
+          domain: sensor
+          multiple: true
+    takt:
+      name: Takt
+      description: Wie oft die Werte geschickt werden.
+      default: 15
+      selector:
+        number:
+          min: 5
+          max: 120
+          unit_of_measurement: min
+          mode: slider
+
+mode: single
+max_exceeded: silent
+
+variables:
+  dev: !input geraet
+  svc_cond: "esphome.{{ dev | slugify }}_set_conditions"
+  svc_fc: "esphome.{{ dev | slugify }}_set_forecast"
+  e_pegel: !input pegel
+  e_trend: !input trend
+  e_wetter: !input wetter
+  e_wtemp: !input wassertemperatur
+
+trigger:
+  - trigger: time_pattern
+    minutes: !input takt
+  - trigger: homeassistant
+    event: start
+  # Sofort reagieren, wenn jemand eine Warnstufe oder ein Textfeld ändert
+  - trigger: state
+    entity_id:
+      - input_select.bodensee_warnung_west
+      - input_select.bodensee_warnung_mitte
+      - input_select.bodensee_warnung_ost
+      - input_text.bodensee_wellenhoehe
+      - input_text.bodensee_foehn
+      - input_text.bodensee_alpensicht
+
+action:
+  # --- Lage und Messwerte ---
+  - action: "{{ svc_cond }}"
+    data:
+      pegel: "{{ states(e_pegel) | float(0) }}"
+      trend: "{{ states(e_trend) | float(0) }}"
+      # Ohne eigene Quelle -100 schicken: das Gerät lässt den Wert dann stehen
+      wtemp: >-
+        {{ states(e_wtemp[0]) | float(-100) if e_wtemp | count > 0 else -100 }}
+      zones: >-
+        {% set m = {'ruhig':0,'Starkwind':1,'Sturm':2} %}
+        {{ m.get(states('input_select.bodensee_warnung_west'),0) }},{{
+           m.get(states('input_select.bodensee_warnung_mitte'),0) }},{{
+           m.get(states('input_select.bodensee_warnung_ost'),0) }}
+      # Windstärke je Zone - mangels Quelle je Seeteil überall die der
+      # Wetter-Entität. Hast du bessere Daten, hier eintragen.
+      bft: >-
+        {% set w = state_attr(e_wetter,'wind_speed') | float(0) / 1.852 %}
+        {% set b = 0 if w < 1 else 1 if w < 4 else 2 if w < 7 else 3 if w < 11
+           else 4 if w < 17 else 5 if w < 22 else 6 if w < 28 else 7 if w < 34
+           else 8 if w < 41 else 9 if w < 48 else 10 if w < 56 else 11 if w < 64 else 12 %}
+        {{ b }},{{ b }},{{ b }}
+      dirs: >-
+        {% set d = state_attr(e_wetter,'wind_bearing') | float(0) | round(0) | int %}
+        {{ d }},{{ d }},{{ d }}
+      waves: "{{ states('input_text.bodensee_wellenhoehe') }}"
+      foehn: "{{ states('input_text.bodensee_foehn') }}"
+      alpen: "{{ states('input_text.bodensee_alpensicht') }}"
+      sun: "{{ states('sensor.bodensee_sonnenzeiten') }}"
+      date: >-
+        {% set wd = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'] %}
+        {% set mo = ['Januar','Februar','März','April','Mai','Juni','Juli','August',
+                     'September','Oktober','November','Dezember'] %}
+        {{ wd[now().weekday()] }}, {{ now().day }}. {{ mo[now().month - 1] }}
+      upd: "{{ now().strftime('%H:%M') }}"
+
+  # --- Vier Tage Vorhersage ---
+  - action: "{{ svc_fc }}"
+    data:
+      days: "{{ state_attr('sensor.bodensee_vorhersage','payload') | default('', true) }}"

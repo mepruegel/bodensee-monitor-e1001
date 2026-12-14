@@ -1,0 +1,25 @@
+# Secrets niemals ins Repository
+secrets.yaml
+esphome/secrets.yaml
+
+# ESPHome-Build
+.esphome/
+esphome/.esphome/
+
+# Simulator-Ausgaben
+tools/sim/out/
+
+# Logs
+*.log
+
+# Ungeteilte Arbeitskopie und Backups: enthalten Klartext-Credentials
+esphome-reterminal-e1001-trmnl03.yaml
+esphome-reterminal-e1001-trmnl03.yaml.bak
+esphome-reterminal-e1001-trmnl03.yaml.v3
+
+# Header liegen im Repo nur unter esphome/ - die Wurzelkopien gehoeren zur
+# ungeteilten Arbeitskopie
+/bodensee_geo.h
+/bodensee_draw.h
+/bodensee_layout.h
+/bodensee_data.h

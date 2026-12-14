@@ -1,0 +1,31 @@
+# Beispiel-Geraetedatei: das hier legst du in deinem ESPHome-Verzeichnis an.
+# Alles Inhaltliche kommt aus dem Paket - hier stehen nur Name, WLAN und Secrets.
+
+substitutions:
+  device_name: trmnl03
+  friendly_name: Bodensee-Monitor
+
+packages:
+  bodensee: !include bodensee-monitor.yaml
+  # Statt dessen aus GitHub (dann ohne die lokalen Dateien):
+  # bodensee:
+  #   url: https://github.com/mepruegel/bodensee-monitor-e1001
+  #   ref: v1
+  #   files: [esphome/bodensee-monitor.yaml]
+
+wifi:
+  id: wifi_comp
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Spart beim Aufwachen den Kanal-Scan
+  fast_connect: true
+  ap:
+    ssid: ${device_name} Fallback Hotspot
+    password: !secret trmnl03_ap_password
+
+captive_portal:
+
+ota:
+  - platform: esphome
+    id: ota_esphome_1
+    password: !secret trmnl03__ota_password
