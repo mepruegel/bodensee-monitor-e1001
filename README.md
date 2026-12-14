@@ -57,7 +57,9 @@ packages:
 
 **3. Secrets.** Gebraucht werden `wifi_ssid`, `wifi_password`,
 `api_encryption_key`, `trmnl03_ap_password` und `trmnl03__ota_password` (die
-letzten beiden nach `device_name` benennen, wenn das Gerät anders heißt). Einen
+letzten beiden nach `device_name` benennen, wenn das Gerät anders heißt; der
+doppelte Unterstrich beim OTA-Passwort ist ESPHomes eigene Schreibweise und
+kein Tippfehler). Einen
 API-Schlüssel erzeugt ESPHome unter *Edit* → *Secrets*, oder:
 
 ```bash
@@ -183,9 +185,9 @@ URL-kodiert — nicht die ESPHome-ID. POST braucht `Content-Length: 0`:
 
 ```bash
 curl -X POST -H "Content-Length: 0" \
-  "http://10.20.3.152/select/Szenario/set?option=Hochwasser%20im%20Juni"
-curl -X POST -H "Content-Length: 0" "http://10.20.3.152/switch/Invertiert/toggle"
-curl "http://10.20.3.152/number/Pegel"
+  "http://trmnl03.local/select/Szenario/set?option=Hochwasser%20im%20Juni"
+curl -X POST -H "Content-Length: 0" "http://trmnl03.local/switch/Invertiert/toggle"
+curl "http://trmnl03.local/number/Pegel"
 ```
 
 Nach jeder Änderung zeichnet das E-Paper neu und braucht dafür **gut 8 Sekunden**.
@@ -218,3 +220,7 @@ Sekunden nach dem Aufwachen erreichbar.
   lokal per `!include` ein.
 - **Nicht pixelgleich zum Mockup.** Schraffuren werden gerastert nachgebaut, und
   E-Paper kennt kein Anti-Aliasing. Layout, Positionen und Texte stimmen überein.
+
+## Lizenz
+
+MIT — siehe [LICENSE](LICENSE).
