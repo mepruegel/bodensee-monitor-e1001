@@ -39,9 +39,8 @@ homeassistant:
   packages: !include_dir_named packages
 ```
 
-In der Paketdatei **eine Zeile anpassen**: die eigene `weather`-Entität beim
-Template-Sensor `Bodensee Vorhersage` (dort steht ein Kommentar). Dann HA neu
-starten.
+An der Paketdatei ist **nichts einzustellen** — außer du nennst dein Gerät
+anders als `trmnl03`, dann ersetze diesen Namen darin. Danach HA neu starten.
 
 **2. Gerät anlegen.** `esphome/trmnl03.yaml` als Vorlage nehmen, `device_name`
 setzen und in ESPHome ablegen. Die Datei bindet das Paket ein — entweder lokal
@@ -77,10 +76,17 @@ https://github.com/mepruegel/bodensee-monitor-e1001/blob/main/homeassistant/blue
 ```
 
 Alternativ die Datei nach `<config>/blueprints/automation/bodensee/` kopieren.
-Dann in HA eine Automation daraus
-anlegen und **denselben Gerätenamen eintragen** wie in Schritt 2 — daraus bildet
-der Blueprint die Dienstnamen `esphome.<name>_set_conditions` und
-`esphome.<name>_set_forecast`. Dann einmal von Hand auslösen.
+Dann in HA eine Automation daraus anlegen. Auszufüllen sind:
+
+| Feld | Was |
+|---|---|
+| **ESPHome-Gerätename** | derselbe wie in Schritt 2 — daraus bildet der Blueprint `esphome.<name>_set_conditions` und `…_set_forecast` |
+| **Wetter-Entität** | deine `weather.*`-Entität; die einzige Stelle, an der sie steht |
+| Sturmwarnung | die drei Sensoren West, Mitte, Ost **in dieser Reihenfolge** (optional) |
+| Wassertemperatur | eigener Sensor, falls vorhanden (optional) |
+| Pegel, Trend, Takt | vorbelegt, normalerweise unverändert lassen |
+
+Zum Schluss die Automation einmal von Hand auslösen.
 
 ### Datenquellen
 
@@ -91,17 +97,21 @@ der Blueprint die Dienstnamen `esphome.<name>_set_conditions` und
 | Monatsmittel | fest im Gerät (`MONTH_MEAN[12]`) | ja |
 | Wetter + 4 Tage | deine HA-`weather`-Entität | ja |
 | Sonnenauf-/untergang | HA `sun.sun` | ja |
-| **Sturmwarnung West/Mitte/Ost** | — | **nein**, drei `input_select` |
+| Sturmwarnung West/Mitte/Ost | [Lake Constance Storm Checker](https://github.com/mepruegel/hacs_lakeConstanceStormWarnings) (HACS) | ja, falls installiert |
+| …ersatzweise | drei `input_select` von Hand | **nein** |
 | **Wellenhöhe, Föhn, Alpensicht** | — | **nein**, drei `input_text` |
 | Wassertemperatur | eigener HA-Sensor, falls vorhanden | optional |
 
-**Was manuell bleibt und warum:** Der DWD veröffentlicht Warnungen nur für
-Landkreise, nicht für die Seebereiche; der Sturmwarndienst selbst nur als HTML.
-Für Wellenhöhe, Föhn und Alpensicht gibt es keine freie Quelle. Diese Werte sind
-deshalb Eingabefelder in HA — die Schnittstelle zum Gerät (`zones` als `"2,2,1"`)
-ist aber dieselbe, die eine eigene Quelle später bedienen würde. Dafür müssten
-nur die drei `input_select` gesetzt werden; Firmware und Blueprint bleiben
-unangetastet.
+**Sturmwarnung:** Der DWD veröffentlicht Warnungen nur für Landkreise, nicht für
+die Seebereiche; der amtliche Sturmwarndienst nur als HTML. Die HACS-Integration
+[Lake Constance Storm Checker](https://github.com/mepruegel/hacs_lakeConstanceStormWarnings)
+schließt diese Lücke und liefert West, Mitte und Ost als Sensoren — beim
+Blueprint-Import wählst du sie einfach aus. Ohne sie setzt du die drei
+`input_select` von Hand; liefert ein Sensor keinen verwertbaren Zustand, greift
+ebenfalls der Helfer.
+
+**Was manuell bleibt:** Wellenhöhe, Föhn und Alpensicht — dafür gibt es keine
+freie Quelle, das sind Eingabefelder in HA.
 
 Kommt nichts an, behält das Gerät die zuletzt gesendeten Werte. Wurde noch nie
 etwas geschickt, zeigt es die Mock-Szenarien — es ist also auch ohne HA testbar.
@@ -212,7 +222,7 @@ Sekunden nach dem Aufwachen erreichbar.
 
 ## Stand und Grenzen
 
-- **Echte Daten für Pegel und Wetter** kommen aus Home Assistant; Sturmwarnung,
+- **Echte Daten für Pegel, Wetter und Sturmwarnung** kommen aus Home Assistant;
   Wellenhöhe, Föhn und Alpensicht bleiben Eingabefelder (siehe Datenquellen).
   Die sieben Mock-Szenarien bleiben als Prüfstand erhalten.
 - **Kein öffentliches Repository.** Für `remote_package` aus GitHub muss das

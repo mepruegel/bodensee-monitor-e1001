@@ -9,7 +9,8 @@
 # beisteuern muss. Das Gerät zeichnet nur - gerechnet wird hier.
 #
 # Die Gerätenamen gehen von  trmnl03  aus. Heißt dein Gerät anders, ersetze
-# "trmnl03" überall in dieser Datei.
+# "trmnl03" überall in dieser Datei. Sonst ist hier nichts einzustellen -
+# die Wetter-Entität wählst du beim Import des Blueprints aus.
 
 # --------------------------------------------------------------- Helfer ---
 input_boolean:
@@ -114,52 +115,3 @@ template:
         state: >-
           {{ as_timestamp(state_attr('sun.sun','next_rising')) | timestamp_custom('%H:%M') }}
           – {{ as_timestamp(state_attr('sun.sun','next_setting')) | timestamp_custom('%H:%M') }}
-
-  # Vorhersage: Das Attribut `forecast` gibt es seit HA 2024.4 nicht mehr,
-  # die Daten kommen nur noch über die Aktion weather.get_forecasts.
-  # Dieser Trigger-Sensor holt sie und legt die vier Tage fertig formatiert ab.
-  - trigger:
-      - trigger: time_pattern
-        minutes: "/30"
-      - trigger: homeassistant
-        event: start
-    action:
-      # >>> HIER die eigene Wetter-Entität eintragen <<<
-      - action: weather.get_forecasts
-        target:
-          entity_id: weather.forecast_home
-        data:
-          type: daily
-        response_variable: fc
-    sensor:
-      - name: "Bodensee Vorhersage"
-        unique_id: bodensee_vorhersage
-        # Der Zustand selbst ist nur eine Kurzinfo; die Nutzlast steht im Attribut.
-        state: "{{ now().strftime('%H:%M') }}"
-        attributes:
-          # Fertiger String für die ESP-Aktion set_forecast:
-          #   Name,Icon,Hoch,Tief,Detail  - Tage durch '|' getrennt.
-          # Kommas und Pipes im Detailtext würden den Parser verwirren und
-          # werden deshalb ersetzt.
-          payload: >-
-            {% set tage = (fc.values() | list)[0].forecast[:4] %}
-            {% set ns = namespace(out=[]) %}
-            {% for t in tage %}
-              {% set wt = as_datetime(t.datetime) %}
-              {% set name = 'HEUTE' if loop.first else
-                 ['MONTAG','DIENSTAG','MITTWOCH','DONNERSTAG','FREITAG','SAMSTAG','SONNTAG'][wt.weekday()] %}
-              {% set wind = (t.wind_speed | float(0) / 1.852) | round(0) | int %}
-              {% set bft = 0 if wind < 1 else 1 if wind < 4 else 2 if wind < 7 else 3 if wind < 11
-                 else 4 if wind < 17 else 5 if wind < 22 else 6 if wind < 28 else 7 if wind < 34
-                 else 8 if wind < 41 else 9 if wind < 48 else 10 if wind < 56 else 11 if wind < 64 else 12 %}
-              {% set dir = t.wind_bearing | float(0) %}
-              {% set dirs = ['N','NO','O','SO','S','SW','W','NW'] %}
-              {% set dn = dirs[(((dir / 45) | round(0) | int) % 8)] %}
-              {% set regen = t.precipitation | float(0) %}
-              {% set detail = dn ~ ' ' ~ bft ~ ' Bft' ~ (' · ' ~ (regen | round(0) | int) ~ ' mm' if regen >= 1 else '') %}
-              {% set zeile = name ~ ',' ~ (t.condition | replace(',','') | replace('|','')) ~ ','
-                 ~ (t.temperature | round(0) | int) ~ ',' ~ (t.templow | default(0) | round(0) | int) ~ ','
-                 ~ (detail | replace(',','') | replace('|','')) %}
-              {% set ns.out = ns.out + [zeile] %}
-            {% endfor %}
-            {{ ns.out | join('|') }}
